@@ -408,7 +408,7 @@ html[data-t=dark] [style*="border-color:#e4bd7d"]{border-color:#6b5230!important
 </div>
 <div class="sx" data-sx="repor">
 <div class="card"><h2>📦 Repor stock</h2>
-<p class="empty" style="margin:-6px 0 8px">Quem está no mínimo ou as vendas pedem. Ordenado como a Venda rápida: os mais vendidos em cima, o que pode esperar em baixo. Toque em "Ajustar e ver mais" para mudar quantidades.</p>
+<p class="empty" style="margin:-6px 0 8px">Quem está no mínimo ou as vendas pedem. Ordenado como a Venda rápida: os que mais lucro dão em cima, o que pode esperar em baixo. Toque em "Ajustar e ver mais" para mudar quantidades.</p>
 <label>Quero stock para</label><select id="rpD" onchange="rpSet(this.value)"><option value="7">7 dias</option><option value="10">10 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select>
 <div id="rpMC" style="margin-top:10px"></div></div>
 <div class="card" id="rpPSc" style="display:none"><h2>📈 Preços que subiram</h2><div id="rpPS"></div></div>
@@ -724,7 +724,7 @@ D.vendas.push({id,data:td(),hora:hh(),pid:p.id,nome:p.nome,qtd:-q,preco:pr,custo
 if(volta)p.stock+=q;else pdL().push({id:pdId,data:td(),hora:hh(),pid:p.id,nome:p.nome,qtd:q,custo:cu,mot:'est',obs:'Devolução de cliente'});
 D.caixa.push({id:uid(),data:td(),hora:hh(),tipo:'saida',desc:'Devolução: '+p.nome+' ×'+c2(q),valor:tot,cat:'Devolução',forma:fpV,dv:'dev-'+id});
 save();$('vQtd').value='';R()}
-async function delVenda(id){const v=D.vendas.find(x=>x.id==id);if(!v||!(await confirmar((v.devol?'Apagar esta devolução? O stock e a caixa voltam ao que eram antes dela.':'Apagar esta venda? O stock volta.')+(v.fiado?' A dívida do cliente também é apagada (e o que ele já pagou sai da Caixa).':'')+'\n\nFica guardada em "Apagados" (Dinheiro → Caixa) e pode ser restaurada.')))return;
+async function delVenda(id){{const v0=D.vendas.find(x=>x.id==id);if(v0){const dv0=dvL().find(x=>x.venda===id),i0=dv0?(dv0.pagtos||[]).map(x=>x.id).filter(Boolean):[];if(cxBloq(c=>c.dv==='dev-'+id||c.ref==id||(i0.length&&i0.indexOf(c.dv)>=0),null,'apagar esta venda'))return}}const v=D.vendas.find(x=>x.id==id);if(!v||!(await confirmar((v.devol?'Apagar esta devolução? O stock e a caixa voltam ao que eram antes dela.':'Apagar esta venda? O stock volta.')+(v.fiado?' A dívida do cliente também é apagada (e o que ele já pagou sai da Caixa).':'')+'\n\nFica guardada em "Apagados" (Dinheiro → Caixa) e pode ser restaurada.')))return;
 const cl=o=>o?JSON.parse(JSON.stringify(o)):null,p=P(v.pid),dv=dvL().find(x=>x.venda===id),ids=dv?(dv.pagtos||[]).map(x=>x.id).filter(Boolean):[],cxs=[];
 D.caixa.filter(c=>c.dv==='dev-'+id||c.ref==id||(ids.length&&ids.indexOf(c.dv)>=0)).forEach(c=>{if(!cxs.some(x=>x.id===c.id))cxs.push(cl(c))});
 apLog({t:'venda',v:cl(v),pid:v.pid,ds:(p&&!v.estr)?v.qtd:0,pd:v.perda?cl(pdL().find(x=>x.id===v.perda)):null,dv:cl(dv),cx:cxs});
@@ -778,25 +778,29 @@ D.compras.forEach(c=>add(c.pid,c.data,+(c.un||0)));
 const out={};D.prods.forEach(p=>{let st=p.stock||0,dias=0;const m=dl[p.id]||{};
 for(let k=N-1;k>=0;k--){const d=ds[k];if(st>0||(m[d]||0)<0)dias++;st-=(m[d]||0)}
 out[p.id]=dias});return out}
-function qvRank(){const ini=addD(td(),-29),cnt={};D.vendas.forEach(v=>{if(v.qtd>0&&v.data>=ini)cnt[v.pid]=(cnt[v.pid]||0)+v.qtd});
+function qvRank(){const h=td(),ini=addD(h,-29),i7=addD(h,-6),cnt={},luc={},u7={};D.vendas.forEach(v=>{if(v.qtd>0&&v.data>=ini){cnt[v.pid]=(cnt[v.pid]||0)+v.qtd;luc[v.pid]=(luc[v.pid]||0)+v.qtd*((v.preco||0)-(v.custo||0));if(v.data>=i7)u7[v.pid]=(u7[v.pid]||0)+v.qtd}});
 let dias={};try{dias=qvDiasStock()}catch(e){}
-const dv=p=>dias[p.id]===undefined?30:dias[p.id],rt=p=>(cnt[p.id]||0)/Math.max(dv(p),1);
-const L=D.prods.filter(p=>p.venda>0).sort((a,b)=>rt(b)-rt(a)||(cnt[b.id]||0)-(cnt[a.id]||0)||a.nome.localeCompare(b.nome,'pt',{sensitivity:'base'})),
+/* Critério: lucro por dia COM stock (não só unidades). Grupos por contribuição real (Pareto): 60% do lucro = Mais lucro, até 90% = Médio, resto = Menor. Parado = vendeu 2 ou menos, ou nada na última semana (só com 7+ dias de stock). */
+const dv=p=>dias[p.id]===undefined?30:dias[p.id],rt=p=>(cnt[p.id]||0)/Math.max(dv(p),1),lr=p=>(luc[p.id]||0)/Math.max(dv(p),1);
+const L=D.prods.filter(p=>p.venda>0).sort((a,b)=>lr(b)-lr(a)||rt(b)-rt(a)||(cnt[b.id]||0)-(cnt[a.id]||0)||a.nome.localeCompare(b.nome,'pt',{sensitivity:'base'})),
 nd=L.filter(p=>!(cnt[p.id]>0)&&((p.stock||0)<=0||dv(p)<7)),ns=new Set(nd.map(p=>p.id)),Lr=L.filter(p=>!ns.has(p.id));
-const top=Lr.slice(0,6),r1=Lr.slice(6),bot=r1.slice(-6),r2=r1.slice(0,r1.length-bot.length),men=r2.slice(-6),med=r2.slice(0,r2.length-men.length),tier={},idx={};
-[top,med,men,bot,[],[],nd].forEach((g,t)=>g.forEach(p=>{tier[p.id]=t}));L.forEach((p,i)=>{idx[p.id]=i});return{cnt,dias,L,top,med,men,bot,nd,tier,idx}}
+const parado=p=>dv(p)>=7&&((cnt[p.id]||0)<=2||!(u7[p.id]>0)),bot=Lr.filter(parado),act=Lr.filter(p=>!parado(p)),tot=act.reduce((x,p)=>x+Math.max(lr(p),0),0),top=[],med=[],men=[];let cum=0;
+act.forEach(p=>{(cum<tot*.6?top:(cum<tot*.9?med:men)).push(p);cum+=Math.max(lr(p),0)});
+const tier={},idx={};
+[top,med,men,bot,[],[],nd].forEach((g,t)=>g.forEach(p=>{tier[p.id]=t}));L.forEach((p,i)=>{idx[p.id]=i});return{cnt,dias,luc,L,top,med,men,bot,nd,tier,idx}}
 function QV(){const e=$('qvBox');if(!e)return;
 const ini=addD(td(),-29),cnt={},hj={};D.vendas.forEach(v=>{if(v.qtd>0){if(v.data>=ini)cnt[v.pid]=(cnt[v.pid]||0)+v.qtd;if(v.data===td())hj[v.pid]=(hj[v.pid]||0)+v.qtd}});
 Object.keys(qvC).forEach(k=>{if(!P(k))delete qvC[k]});
 const Q=qvRank(),L=Q.L,top=Q.top,med=Q.med,men=Q.men,bot=Q.bot;
 const ks=Object.keys(qvC),tot=ks.reduce((a,k)=>a+qvLin(P(k),qvC[k]),0),devs=[...new Set(dvL().map(d=>d.pessoa).filter(Boolean))];
-const tile=p=>{const q=qvC[p.id]||0;return`<div class="qvt${q?' on':''}${p.stock<=0?' off':''}" onclick="qvAdd('${p.id}',1)">${q?`<span class="bd">${c2(q)}</span>`:''}${av(p,40)}<div><b>${esc(p.nome)}</b><small>${money(p.venda)} · ${c2(p.stock)} un.</small><small>${hj[p.id]?'hoje: '+c2(hj[p.id]):((Q.dias&&Q.dias[p.id]<30)?'vendeu '+c2(cnt[p.id]||0)+' · '+Q.dias[p.id]+' dia(s) com stock':'30 dias: '+c2(cnt[p.id]||0))}</small></div></div>`};
+const urg=p=>{const dd=(Q.dias&&Q.dias[p.id]!==undefined)?Q.dias[p.id]:30,r=(cnt[p.id]||0)/Math.max(dd,1);if(!(p.stock>0)||!(r>0))return'';const d=p.stock/r;return d<=2?'<small style="color:var(--bad);font-weight:700">⚠️ acaba em ~'+Math.max(1,Math.round(d))+' dia(s)</small>':''};
+const tile=p=>{const q=qvC[p.id]||0;return`<div class="qvt${q?' on':''}${p.stock<=0?' off':''}" onclick="qvAdd('${p.id}',1)">${q?`<span class="bd">${c2(q)}</span>`:''}${av(p,40)}<div><b>${esc(p.nome)}</b><small>${money(p.venda)} · stock ${c2(p.stock)}</small><small>${(hj[p.id]?'hoje '+c2(hj[p.id])+' · ':'')+'vendeu '+c2(cnt[p.id]||0)+((Q.dias&&Q.dias[p.id]<30)?' em '+Q.dias[p.id]+' dia(s)':' (30 dias)')}</small>${urg(p)}</div></div>`};
 const sec=(t,d,l)=>l.length?`<h3 style="margin:14px 0 2px;font-size:.95rem">${t}</h3><p class="empty" style="margin:0 0 4px">${d}</p><div class="qvg">${l.map(tile).join('')}</div>`:'';
-e.innerHTML=`<div class="card" style="border-color:var(--pri)"><h2>⚡ Venda rápida</h2><p class="empty" style="margin:-6px 0 4px">Toque no produto por cada unidade que o cliente leva. Se ele pagar outro valor, toque em ✏️. Depois confirme. Ordenados pelas vendas dos últimos 30 dias.</p>${gatHTML()}`
-+sec('🔥 Mais vendidos','Os que mais saem. Mantenha sempre à mão.',top)
-+sec('📊 Venda média','Saem com regularidade.',med)
-+sec('📉 Menos vendidos','Saem pouco. Não invista muito neles.',men)
-+sec('🐌 Quase não saíram','Venderam muito pouco ou nada.',bot)+sec('🆕 Sem stock e sem vendas','Ainda sem dados: não saíram por falta de mercadoria. Para testar, compre pouco.',Q.nd)
+e.innerHTML=`<div class="card" style="border-color:var(--pri)"><h2>⚡ Venda rápida</h2><p class="empty" style="margin:-6px 0 4px">Toque no produto por cada unidade que o cliente leva. Se ele pagar outro valor, toque em ✏️. Depois confirme. Ordenados pelo lucro por dia (últimos 30 dias, só contam os dias com stock).</p>${gatHTML()}`
++sec('🔥 Mais lucro','Os que mais dinheiro dão por dia. Mantenha sempre à mão.',top)
++sec('📊 Lucro médio','Saem com regularidade.',med)
++sec('📉 Lucro menor','Dão menos por dia. Reponha com moderação, mas não deixe acabar se saem todos os dias.',men)
++sec('🐌 Quase não saíram','Venderam 2 ou menos em 30 dias, ou nada na última semana.',bot)+sec('🆕 Sem stock e sem vendas','Ainda sem dados: não saíram por falta de mercadoria. Para testar, compre pouco.',Q.nd)
 +(ks.length?`<div style="margin-top:14px">`+ks.map(k=>{const p=P(k),q=qvC[k],mn=qvP[k]>0;return`<div class="item"><div>${pFt(p,30)}<b>${esc(p.nome)}</b> ×${c2(q)}${mn?`<small>✏️ Preço combinado (tabela ${money(qvTot(p,q))})</small>`:promoPreco(p,q)?'<small>🏷️ Promoção aplicada</small>':''}</div><div class="acts"><b>${money(qvLin(p,q))}</b> <button class="mini sec" onclick="qvPreco('${k}')">✏️</button><button class="mini sec" onclick="qvAdd('${k}',-1)">−1</button></div></div>`}).join('')
 +(ks.length>1?`<button class="sec" onclick="qvTotal()">✏️ Total pago pelo cesto</button>`:'')
 +`<div class="chips">`+FP.map(f=>`<button type="button" class="chip${f[0]===qvF?' on':''}" onclick="qvPag('${f[0]}')">${f[1]} ${f[2]}</button>`).join('')+`<button type="button" class="chip${qvF==='dev'?' on':''}" onclick="qvPag('dev')">🤝 A dever</button></div>`
@@ -975,6 +979,7 @@ e.innerHTML=`<div class="card" style="border-color:var(--pri)"><details class="p
 +r(['Lucro líquido',money(c.A),c.A<0?'bad':''])+(c.P>0?r(['Lucro ainda por receber (vendas a dever)','−'+money(c.P)]):'')+r(['Guardar para repor a mercadoria ('+c.g+'%)','−'+money(c.livre*c.g/100)])+r(['Já retirou','−'+money(c.B)])
 +`<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--soft);border:2px solid ${c.exc>0?'#b3261e':'var(--pri)'}">`
 +(c.A<=0?`<b>Ainda não há lucro neste período.</b><br><small>O dinheiro que está na Caixa é da mercadoria. Não tire nada para si.</small>`:c.exc>0?`<b class="bad">Já retirou ${money(c.exc)} a mais do que o lucro permite.</b><br><small>Está a gastar o dinheiro da mercadoria. Não tire mais até vender mais.</small>`:`<b style="font-size:1.15rem">Pode tirar já: ${money(Math.floor(c.pode))}</b>${c.resta>c.saldo+0.005?`<br><small>A Caixa só tem ${money(c.saldo)}.</small>`:''}`)+`</div>`
++(()=>{let w1=null;try{w1=dvPlan().R_[0]}catch(e){}const d1=w1?w1.v:0;if(!(d1>0))return'';const fl=Math.max(0,d1-c.saldo),ps=w1.pess>0?' Inclui '+money(w1.pess)+' de dívidas pessoais.':'';return `<div style="margin-top:10px">`+r(['Dívidas a pagar até '+dm(w1.b),money(d1)])+r(['Na Caixa',money(c.saldo)])+r(['Falta para pagar a semana',money(fl),fl>0?'bad':'good'])+`<p class="${fl>0?'bad':'empty'}" style="margin:6px 0 0;font-size:.88rem">${fl>0?'⚠️ Esta semana tem '+money(d1)+' a pagar e só '+money(c.saldo)+' na Caixa. '+(c.pode>0?'Tirar agora deixa ainda menos para pagar.':'Não tire mais até vender.'):'A Caixa cobre as dívidas desta semana. Depois de pagar, sobram '+money(c.saldo-d1)+'.'}${ps}</p></div>`})()
 +(c.saldo>0?`<p class="empty" style="margin:8px 0 0">Na Caixa tem ${money(c.saldo)}${c.A>0&&c.exc<=0?'. Deste valor, '+money(Math.max(0,c.saldo-Math.floor(c.pode)))+' fica para a mercadoria':''}.</p>`:'')+`</details></div>`}
 
 /* ===== Vale a pena sair? ===== */
@@ -1118,6 +1123,7 @@ const trPEnv=c=>(D.rotEnv||[]).indexOf(String(c.id))>=0;
 async function delCaixa(id){const c=D.caixa.find(x=>x.id==id);if(!c)return;
 if(trPFeito(c))return alert('🔒 Este movimento já foi concluído com a Bejoma Pessoal e não pode ser apagado.\n\n'+c.desc+' · '+(c.tipo==='entrada'?'+':'−')+money(c.valor)+'\n\nPara recomeçar tudo, use "Limpar atividade e recomeçar" (limpa também estes registos).');
 if(trPEnv(c))return alert('🔒 Esta retirada já foi enviada à Bejoma Pessoal e não pode ser apagada.\n\n'+c.desc+' · −'+money(c.valor)+'\n\nSe enviou por engano e AINDA NÃO escreveu o código na Bejoma Pessoal, use "Anular envio" em Dinheiro → Bejoma Pessoal → Enviar à Bejoma Pessoal. Depois já pode apagar.');
+if(cxBloq(c.troca?(x=>x.troca===c.troca):(x=>x.id==c.id),null,'apagar este movimento'))return;
 if(c.troca){if(!(await confirmar('Apagar esta troca de '+money(c.valor)+'?\nAs duas linhas (saída e entrada) são apagadas e o dinheiro volta a ficar como estava antes.\nSe já gastou o dinheiro trocado, a forma de pagamento pode ficar negativa.\n\nFica guardado em "Apagados".',{ok:'Apagar',perigo:1})))return;apLog({t:'troca',movs:JSON.parse(JSON.stringify(D.caixa.filter(x=>x.troca===c.troca)))});D.caixa=D.caixa.filter(x=>x.troca!==c.troca);save();return R()}
 let m='Apagar este movimento?\n'+c.desc+' · '+(c.tipo==='entrada'?'+':'−')+money(c.valor)+'\nO saldo da caixa '+(c.tipo==='entrada'?'desce ':'sobe ')+money(c.valor)+'.';
 if(isEmp(c)||/d[ií]vida|emprest/i.test(c.desc||''))m+='\n\n⚠️ Este movimento parece ligado a uma dívida. Apagar aqui só tira o dinheiro da Caixa: a dívida continua em Dívidas.';
@@ -1221,10 +1227,10 @@ box.innerHTML='<div class="dtb">'+hd
 +'<div class="dg"><div><i>Vendas</i><b>'+nv+'</b></div><div><i>Produtos</i><b>'+L.length+'</b></div><div><i>Margem bruta</i><b>'+mg+'%</b></div></div>'
 +'<table><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup><thead><tr><th>Produto</th><th>Qtd</th><th>Receita</th><th>Lucro bruto</th></tr></thead><tbody>'
 +sc(1,'🔥 Mais vendidos')+top.map(row).join('')
-+(men.length?sc(2,'📉 Menos vendidos')+men.map(row).join(''):'')
++(men.length?sc(2,'📉 Menos unidades')+men.map(row).join(''):'')
 +(bot.length?sc(3,'🐌 Quase não saíram')+bot.map(row).join(''):'')
 +'</tbody><tfoot><tr><td class="pn">Total do dia</td><td>'+c2(T.q)+'</td><td>'+k(T.r)+'</td><td>'+k(T.l)+'</td></tr></tfoot></table>'
-+'<p class="nt">Valores em Kz, ordenados pela quantidade vendida só neste dia (como na Venda rápida). Lucro bruto = preço − custo, antes de despesas.'+(med.length?' '+med.length+' produto'+(med.length>1?'s':'')+' de venda média não aparece'+(med.length>1?'m':'')+' na lista, mas conta'+(med.length>1?'m':'')+' no total.':'')+' Para decidir compras, veja "Onde focar" (30 dias).</p></div>'}
++'<p class="nt">Valores em Kz, ordenados pela quantidade vendida só neste dia. Lucro bruto = preço − custo, antes de despesas.'+(med.length?' '+med.length+' produto'+(med.length>1?'s':'')+' de venda média não aparece'+(med.length>1?'m':'')+' na lista, mas conta'+(med.length>1?'m':'')+' no total.':'')+' Para decidir compras, veja "Onde focar" (30 dias).</p></div>'}
 
 
 function scrub(e,id){const g=GM[id];if(!g)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*g.W;
@@ -1296,7 +1302,9 @@ const cxSaldo=f=>D.caixa.reduce((a,c)=>(c.forma||'din')===f?a+(c.tipo==='entrada
 const semSaldo=async (v,f)=>{const a=cxSaldo(f);if(!(v>a+0.005))return false;
 const o=(FP.find(x=>x[0]!==f)||[f])[0],ao=cxSaldo(o),falta=Math.round((v-a)*100)/100;
 if(o!==f&&ao>=falta-0.005&&(await confirmar('Em '+fpN(f)+' só tem '+money(a)+' e esta saída é de '+money(v)+'.\n\n🔄 Trocar '+money(falta)+' do '+fpN(o)+' para '+fpN(f)+' e continuar?\n('+fpN(o)+' tem '+money(ao)+'. Assim o '+fpN(f)+' não fica negativo.)'))){fazTroca(falta,o,f);return false}
-return !(await confirmar('Atenção: em '+fpN(f)+' a caixa só tem '+money(a)+' e esta saída é de '+money(v)+'. O saldo ficaria em '+money(a-v)+'.\n\nContinuar mesmo assim?\n(Se usou dinheiro seu, registe primeiro um Investimento na Caixa.)',{ok:'Continuar mesmo assim'}))};
+alert('🚫 Não dá para sair: em '+fpN(f)+' a caixa só tem '+money(a)+' e esta saída é de '+money(v)+'. Faltam '+money(falta)+'.\n\nSe pôs dinheiro seu no negócio, registe primeiro um Investimento na Caixa.');return true};
+/* Guarda: apagar/desfazer/restaurar não pode deixar nenhuma forma de pagamento negativa */
+const cxBloq=(rem,add,acao)=>{const sd=(f,L)=>L.reduce((a,c)=>(c.forma||'din')===f?a+(c.tipo==='entrada'?c.valor:-c.valor):a,0),dep=D.caixa.filter(c=>!rem(c)).concat((add||[]).filter(x=>!D.caixa.some(c=>c.id===x.id)));for(const f of FP.map(x=>x[0])){const cur=cxSaldo(f),pr=sd(f,dep);if(pr<-0.005&&pr<cur-0.005){alert('🚫 Não dá para '+acao+': em '+fpN(f)+' a caixa só tem '+money(cur)+' e ficaria em '+money(pr)+'.\n\nEsse dinheiro já foi gasto. Registe primeiro uma entrada que cubra a falta (ex.: Investimento) ou apague antes as saídas que dependem dele.');return true}}return false};
 function fazTroca(v,de,para){const tid=uid(),b={data:td(),hora:hh(),cat:'Troca',troca:tid,desc:'Troca: '+fpN(de)+' → '+fpN(para)};
 D.caixa.push(Object.assign({id:uid(),tipo:'saida',valor:v,forma:de},b),Object.assign({id:uid(),tipo:'entrada',valor:v,forma:para},b))}
 const fmtD=ds=>ds.slice(8)+'/'+ds.slice(5,7)+'/'+ds.slice(0,4);const agora=()=>fmtD(td())+' às '+hh();
@@ -1403,7 +1411,7 @@ const pp=Object.entries(ag).sort((a,b)=>b[1].l-a[1].l).map(([k,a])=>`<tr><td cla
 // despesas por categoria
 const cat={};C.filter(sai).forEach(c=>{const k=(isTr(c)&&!c.cap)?'Transporte de volta (sai do lucro)':(c.sub==='comida'?'Comida e gastos pessoais':catOf(c));const a=cat[k]||(cat[k]={n:0,v:0});a.n++;a.v+=c.valor});C.filter(isPess).forEach(c=>{const a=cat['Retirada (dívida pessoal)']||(cat['Retirada (dívida pessoal)']={n:0,v:0});a.n++;a.v+=c.valor});C.filter(c=>c.tipo==='saida'&&c.cap).forEach(c=>{const a=cat['Transporte de ida (sai do capital)']||(cat['Transporte de ida (sai do capital)']={n:0,v:0});a.n++;a.v+=c.valor});
 const cats=Object.entries(cat).sort((a,b)=>b[1].v-a[1].v).map(([k,a])=>`<tr><td class="l">${emSpan('dcEmo',k,'🏷️','p')}${esc(k)}</td><td>${a.n}</td><td>${money(a.v)}</td></tr>`).join('');
-const extra=sm(C.filter(c=>c.tipo==='entrada'&&!c.ref&&!c.dv&&!isEmp(c)&&!c.troca),c=>c.valor),emprest=sm(C.filter(isEmp),c=>c.valor);
+const extra=sm(C.filter(c=>c.tipo==='entrada'&&!c.ref&&!c.dv&&!isEmp(c)&&!c.troca),c=>c.valor),emprest=sm(C.filter(isEmp),c=>c.valor),emprestF=sm(C.filter(isEmp),c=>{const d=dvL().find(x=>x.emp===c.id);return d?dvF(d):c.valor});
 // vendas por dia
 const dd={};V.forEach(v=>{const a=dd[v.data]||(dd[v.data]={n:0,r:0,l:0});a.n++;a.r+=v.qtd*v.preco;a.l+=v.qtd*(v.preco-v.custo)});
 const dias=Object.keys(dd).sort().map(d=>`<tr><td class="l">${fmtD(d)}</td><td>${dd[d].n}</td><td>${money(dd[d].r)}</td><td>${money(dd[d].l)}</td></tr>`).join('');
@@ -1414,7 +1422,7 @@ let run=0;const cx=C.map(c=>{run+=c.tipo==='entrada'?c.valor:-c.valor;return`<tr
 const cp=K.map(c=>`<tr><td class="l">${fmtD(c.data)}${c.hora?' '+c.hora:''}</td><td class="l">${pFp(c.pid||c.nome)}${esc(c.nome)}</td><td>${c2(c.un)}</td><td>${money(c.total)}</td></tr>`).join('');
 const th=(a)=>'<thead><tr>'+a.map((x,i)=>{const l=i<1||x.charAt(0)==='~';return`<th${l?' class="l"':''}>${l&&i>0?x.slice(1):x}</th>`}).join('')+'</tr></thead>';
 $('printSheet').innerHTML=`<div class="ph"><img src="${document.querySelector('.hero img').src}"><div><h2>Bejoma Doces</h2><p>Relatório geral completo · gerado em ${agora()}</p></div></div>`
-+h3('Resumo geral')+`<table>${tr('Vendas registadas',V.length)}${tr('Receita total',money(rec))}${dscSum(V)?tr('Descontos dados aos clientes',money(dscSum(V))):''}${tr('Custo dos produtos vendidos',money(cst))}${tr('Lucro bruto',money(rec-cst),1)}${tr('Despesas',money(desp))}${trVt?tr('↳ Transporte de volta (já nas despesas)',money(trVt)):''}${capD?tr('Transporte de ida (sai do capital)',money(capD)):''}${perd?tr('Perdas e ofertas',money(perd)):''}${tr('Lucro líquido',money(rec-cst-desp-perd),1)}${comiT?tr('Comida e gastos pessoais (fora do lucro)',money(comiT)):''}${tr('Compras de mercadoria',money(sm(K,c=>c.total)))}${ret?tr('Retiradas pessoais',money(ret)):''}${extra?tr('Investimento (capital próprio)',money(extra)):''}${emprest?tr('Empréstimos recebidos (a devolver)',money(emprest)):''}${tr('Saldo da caixa',money(saldo),1)}${tr('Valor do stock (ao custo)',money(vstock))}${tr('Produtos cadastrados',D.prods.length)}${tr('Produtos sem stock / com stock baixo',zero+' / '+baixo)}</table>`
++h3('Resumo geral')+`<table>${tr('Vendas registadas',V.length)}${tr('Receita total',money(rec))}${dscSum(V)?tr('Descontos dados aos clientes',money(dscSum(V))):''}${tr('Custo dos produtos vendidos',money(cst))}${tr('Lucro bruto',money(rec-cst),1)}${tr('Despesas',money(desp))}${trVt?tr('↳ Transporte de volta (já nas despesas)',money(trVt)):''}${capD?tr('Transporte de ida (sai do capital)',money(capD)):''}${perd?tr('Perdas e ofertas',money(perd)):''}${tr('Lucro líquido',money(rec-cst-desp-perd),1)}${comiT?tr('Comida e gastos pessoais (fora do lucro)',money(comiT)):''}${tr('Compras de mercadoria',money(sm(K,c=>c.total)))}${ret?tr('Retiradas pessoais',money(ret)):''}${extra?tr('Investimento (capital próprio)',money(extra)):''}${emprest?tr('Empréstimos recebidos (total)',money(emprest))+tr('↳ ainda por devolver',money(emprestF)):''}${tr('Saldo da caixa',money(saldo),1)}${tr('Valor do stock (ao custo)',money(vstock))}${tr('Produtos cadastrados',D.prods.length)}${tr('Produtos sem stock / com stock baixo',zero+' / '+baixo)}</table>`
 +h3('Resumo por período')+`<table>${th(['Período','Vendas','Receita','Lucro bruto','Despesas','Lucro líquido'])}<tbody>${per}</tbody></table>`
 +h3('Vendas e lucro por dia — últimos 30 dias')+`<div style="page-break-inside:avoid">${chartVendas()}<p style="font-size:11px;color:#555"><span style="color:#e98500">■</span> Receita &nbsp; <span style="color:#2e8b57">■</span> Lucro bruto</p></div>`
 +h3('Saldo da caixa — últimos 30 dias')+`<div style="page-break-inside:avoid">${chartCaixa()}</div>`
@@ -1694,7 +1702,7 @@ const f=fechoData(td()),tot=D.caixa.reduce((s,c)=>s+(c.tipo==='entrada'?c.valor:
 const dias=D.ultBackup?Math.floor((new Date(td()+'T12:00:00')-new Date(D.ultBackup+'T12:00:00'))/864e5):null;
 const hoje2=D.vendas.some(v=>v.data===td())||D.compras.some(c=>c.data===td())||D.caixa.some(c=>c.data===td());
 const st=(k,v,c)=>`<div class="stat"><div class="k">${k}</div><div class="v ${c||''}">${v}</div></div>`;
-const top=Object.entries(f.ag).sort((a,b)=>b[1].q-a[1].q).slice(0,3).map(([k,a],i)=>{const p=D.prods.find(x=>x.nome===k);return`<div class="item"><div class="pi"><span class="rk">${i+1}</span>${p?av(p,40):''}<div>${esc(k)}<small>${money(a.r)}</small></div></div><b>${c2(a.q)} un.</b></div>`}).join('');
+const top=Object.entries(f.ag).sort((a,b)=>b[1].q-a[1].q||b[1].l-a[1].l||a[0].localeCompare(b[0],'pt',{sensitivity:'base'})).slice(0,3).map(([k,a],i)=>{const p=D.prods.find(x=>x.nome===k);return`<div class="item"><div class="pi"><span class="rk">${i+1}</span>${p?av(p,40):''}<div>${esc(k)}<small>${money(a.r)} · lucro ${money(a.l)}</small></div></div><b>${c2(a.q)} un.</b></div>`}).join('');
 const low=D.prods.filter(p=>p.stock<=mn(p)).sort((a,b)=>a.stock-b.stock),lw=low.slice(0,5).map(p=>`<div class="item"><div class="pi">${av(p,40)}<div>${esc(p.nome)}<small>Mínimo ${mn(p)} un.${repSugT(p)}</small></div></div><b class="${p.stock<=0?'bad':'warn'}">${p.stock} un.</b></div>`).join('');
 $('iBox').innerHTML=storCard()+reporCard()+dvIni()+focoCard()+promoCard()+valCard()+xCapCard()
 +cd('🏠 Hoje · '+fmtD(td()),`<div class="grid">${st('VENDAS',f.n)}${st('RECEITA',money(f.rec))}${st('LUCRO BRUTO',money(f.bruto),f.bruto<0?'bad':'good')}${st('SALDO DA CAIXA',money(tot),tot<0?'bad':'')}</div><div class="two" style="margin-top:12px"><button onclick="goTab('vendas')">🛍️ Registar venda</button><button class="sec" onclick="goTab('fecho')">📒 Fecho do dia</button></div>`)
@@ -1887,7 +1895,7 @@ function rpAlt(){const L=[],lim=dAgo(45);D.prods.forEach(p=>{const h=rpPrH(p),f=
 function rpAltR(){const e=$('rpPS'),c=$('rpPSc');if(!e||!c)return;const L=rpAlt();c.style.display=L.length?'':'none';
 e.innerHTML=L.slice(0,8).map(x=>'<div class="item"><div style="flex:1;min-width:0">'+pFt(x.p,30)+'<b>'+esc(x.p.nome)+'</b><small style="display:block;color:var(--sub)">'+(x.k==='K'?'Kikolo':'Vila')+': '+money(Math.round(x.pr))+' → '+money(Math.round(x.l))+(x.p.unEmb>0?' por embalagem':' por unidade')+'</small>'+(x.flip?'<small style="display:block;color:var(--bad);font-weight:700">Agora a '+x.o+' é mais barata</small>':'')+'</div><b class="bad">+'+money(Math.round(x.d))+'</b></div>').join('')}
 async function rpTaxiReg(){const pl=rpPlan(repMC());if(pl.reg<=0)return alert('O táxi de hoje já está registado.');if(!(await confirmar('Registar '+money(pl.reg)+' de táxi como transporte de IDA, pago em dinheiro?\n\nSai da Caixa e do capital (não baixa o lucro).',{ok:'Registar'})))return;
-D.caixa.push({id:uid(),data:td(),hora:hh(),tipo:'saida',desc:'Táxi: compras de reposição',valor:pl.reg,cat:'Despesa',dc:'Transporte',forma:'din',cap:true,tr:'ida'});D.repTx={d:td(),v:pl.paid+pl.reg};save();R();try{orAviso(D.caixa[D.caixa.length-1])}catch(e){}toast('Táxi registado: '+money(pl.reg)+'.');vFesta(pl.reg,['Táxi: compras de reposição'],null,'',{lb:'🚕 Táxi registado',sg:'−',fr:VF_TX})}
+if(await semSaldo(pl.reg,'din'))return;D.caixa.push({id:uid(),data:td(),hora:hh(),tipo:'saida',desc:'Táxi: compras de reposição',valor:pl.reg,cat:'Despesa',dc:'Transporte',forma:'din',cap:true,tr:'ida'});D.repTx={d:td(),v:pl.paid+pl.reg};save();R();try{orAviso(D.caixa[D.caixa.length-1])}catch(e){}toast('Táxi registado: '+money(pl.reg)+'.');vFesta(pl.reg,['Táxi: compras de reposição'],null,'',{lb:'🚕 Táxi registado',sg:'−',fr:VF_TX})}
 const RPO={};function rpTg(id,o){RPO[id]=!!o}
 function rpTgClick(ev,id,el){ev.preventDefault();const d=el.parentNode;RPO[id]=!RPO[id];if(RPO[id])d.setAttribute('open','');else d.removeAttribute('open')}
 function RP(){const e=$('rpMC');if(!e)return;try{rpSugR();rpAltR()}catch(_){}try{rpBadge(repMC().L.filter(x=>!rpCk(x.p.id)).length)}catch(_){}if($('rpD'))$('rpD').value=String(D.repDias||7);const r=repMC();
@@ -1918,7 +1926,7 @@ return '<div class="rpt'+(ck?' ck':'')+'"><div style="display:flex;gap:8px;align
 +'<div style="margin-top:2px;color:'+cor+';font-weight:700">Pôr '+repQ(x)+' · '+money(Math.round(cst))+'</div>'
 +'<small style="'+sm+'">Stock '+c2(x.st)+(i?' · 🛒 '+(i.fo==='K'?'Kikolo':'Vila'):'')+fit+'</small>'
 +'<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="mini sec" style="width:auto;margin:0" onclick="rpMark(\''+id+'\')">'+(ck?'✔ Comprado':'☐ Comprado')+'</button><button class="mini sec" style="width:auto;margin:0" onclick="rpSel(\''+id+'\')">'+(RPS.has(id)?'☑ Selecionado':'☐ Selecionar')+'</button><button class="mini" style="width:auto;margin:0" onclick="rpEntradaM(\''+id+'\','+x.c+','+x.m+','+(x.q||0)+')">Dar entrada</button></div>'+mais+'</div></div>'};
-{const Q=qvRank(),TT=[['🔥 Mais vendidos','Repor primeiro: sem eles perde vendas.'],['📊 Venda média','Repor a seguir.'],['📉 Menos vendidos','Podem esperar. Não invista muito.'],['🐌 Quase não saíram','Ficam para depois.'],['📦 Outros produtos','Sem preço de venda registado.'],['⏳ Hoje não','Deixados para amanhã.'],['🆕 Sem stock e sem vendas','Ainda sem dados: não saíram por falta de mercadoria. Para testar, compre pouco.']],
+{const Q=qvRank(),TT=[['🔥 Mais lucro','Repor primeiro: sem eles perde vendas.'],['📊 Lucro médio','Repor a seguir.'],['📉 Lucro menor','Repor com moderação.'],['🐌 Quase não saíram','Ficam para depois.'],['📦 Outros produtos','Sem preço de venda registado.'],['⏳ Hoje não','Deixados para amanhã.'],['🆕 Sem stock e sem vendas','Ainda sem dados: não saíram por falta de mercadoria. Para testar, compre pouco.']],
 ord=r.all.filter(x=>!x.skip).concat(r.all.filter(x=>x.skip)),tg=x=>x.skip?5:(x.p.id in Q.tier?Q.tier[x.p.id]:4),nt={};ord.forEach(x=>{const t=tg(x);nt[t]=(nt[t]||0)+1});let last=-1;
 h+=ord.map(x=>{const t=tg(x);let hd='';if(t!==last){last=t;hd=(last>=0&&hd===''?'':'')+'<h3 style="margin:14px 0 2px;font-size:.95rem">'+TT[t][0]+' ('+nt[t]+')</h3><p class="empty" style="margin:0 0 4px">'+TT[t][1]+'</p><div class="qvg">'}return hd+rowF(x)+(ord[ord.indexOf(x)+1]&&tg(ord[ord.indexOf(x)+1])!==t||ord.indexOf(x)===ord.length-1?'</div>':'')}).join('')}
 if(r.poucos)h+='<p class="empty" style="margin:10px 0 0">Ainda há poucos dias de vendas registadas: a parte das vendas vai melhorando com o tempo.</p>';
@@ -2118,8 +2126,9 @@ function dvSet(t){dvT=t;dvDraw()}
 function dvDraw(){const e=$('dvTipo');if(!e)return;const r=dvT==='receber';
 e.innerHTML=[['receber','📥 Devem-me'],['pagar','📤 Eu devo']].map(x=>'<button type="button" class="chip'+(x[0]===dvT?' on':'')+'" onclick="dvSet(\''+x[0]+'\')">'+x[1]+'</button>').join('');
 $('dvLN').textContent=r?'Nome de quem lhe deve':'Nome de quem você deve';$('dvLP').textContent=r?'Prazo para ele pagar':'Prazo para você pagar';const b=$('dvFPbox');if(b)b.innerHTML=FP.map(f=>'<button type="button" class="chip'+(f[0]===dvFPv?' on':'')+'" onclick="dvFPset(\''+f[0]+'\')">'+f[1]+' '+f[2]+'</button>').join('');const sl=$('dvSplitL');if(sl)sl.textContent='Parte paga por '+fpN(dvOutra())+' (opcional)'}
-function dvAdd(){if(!once())return;const p=$('dvNome').value.trim(),v=n($('dvValor').value);
+async function dvAdd(){if(!once())return;const p=$('dvNome').value.trim(),v=n($('dvValor').value);
 if(!p)return alert('Escreva o nome da pessoa.');if(v<=0)return alert('Indique o valor.');
+if(dvT==='receber'&&!(await confirmar('Isto não baixa o stock.\n\nEsta dívida só fica anotada em Dívidas. Se foi mercadoria que saiu da loja, o stock continua igual e a venda e o lucro não aparecem.\n\nSe foi mercadoria, cancele e registe como venda "A dever".',{ok:'É dinheiro, guardar a dívida',no:'Cancelar e registar venda'})))return;
 dvL().push({id:uid(),tipo:dvT,pessoa:p,desc:$('dvDesc').value.trim(),valor:v,pago:0,pagtos:[],data:td(),hora:hh(),prazo:$('dvPrazo').value||'',pess:$('dvPess').checked});
 save();['dvNome','dvDesc','dvValor','dvPrazo'].forEach(i=>$(i).value='');$('dvPess').checked=false;R()}
 let dvFPv='din';
@@ -2137,10 +2146,10 @@ if(d.tipo==='pagar'&&(await dvBloq(f)))return;dvReg(d,f);save();R();vfDv(d,f)}
 async function dvParc(id){const d=dvGet(id);if(!d)return;const f=dvF(d),v=(await perguntar((d.tipo==='receber'?'Quanto recebeu agora de ':'Quanto pagou agora a ')+d.pessoa+'? (em falta '+money(f)+')\n'+(d.tipo==='receber'?'Entra':'Sai')+' da Caixa ('+fpN(dvFPv)+').',{im:'decimal'}));
 if(v===null)return;const x=n(v);if(x<=0)return;if(x>f)return alert('Esse valor é maior do que o que falta ('+money(f)+').');
 if(dvDupPg(d,x))return;if(d.tipo==='pagar'&&(await dvBloq(x)))return;dvReg(d,x);save();R();vfDv(d,x)}
-async function dvDesf(id){const d=dvGet(id);if(!d||!d.pagtos||!d.pagtos.length)return;const u=d.pagtos[d.pagtos.length-1];
+async function dvDesf(id){const d=dvGet(id);if(!d||!d.pagtos||!d.pagtos.length)return;const u=d.pagtos[d.pagtos.length-1];if(u.id&&cxBloq(c=>c.dv===u.id,null,'desfazer este pagamento'))return;
 if(!(await confirmar('Desfazer o último pagamento de '+money(u.valor)+' ('+fmtD(u.data)+')?'+(u.perda?' A mercadoria volta ao stock.':' O movimento da Caixa também é apagado.'),{ok:'Desfazer'})))return;
 d.pagtos.pop();d.pago=Math.max(0,(d.pago||0)-u.valor);if(u.id)D.caixa=D.caixa.filter(c=>c.dv!==u.id);dmUndo(u);save();R()}
-async function dvDel(id){const d=dvGet(id);if(!d)return;const ids=(d.pagtos||[]).map(x=>x.id).filter(Boolean);
+async function dvDel(id){const d=dvGet(id);if(!d)return;const ids=(d.pagtos||[]).map(x=>x.id).filter(Boolean);if(ids.length&&cxBloq(c=>ids.indexOf(c.dv)>=0,null,'apagar esta dívida'))return;
 if(!(await confirmar('Apagar a dívida de '+d.pessoa+'?'+(ids.length?'\nOs pagamentos já registados na Caixa também serão apagados.':'')+(d.venda?'\nAtenção: a venda continua registada. Para a desfazer, apague-a em Vendas.':'')+(d.emp?'\nAtenção: o dinheiro do empréstimo continua na Caixa. Para o tirar, apague-o em Dinheiro.':'')+'\n\nFica guardada em "Apagados" (na Caixa) e pode ser restaurada.',{ok:'Apagar',perigo:1})))return;
 const cx=ids.length?D.caixa.filter(c=>ids.indexOf(c.dv)>=0):[];
 const pd=(d.pagtos||[]).filter(u=>u.perda).map(u=>pdL().find(y=>y.id===u.perda)).filter(Boolean);
@@ -2185,6 +2194,7 @@ function DV(){if(!$('dvSum'))return;dvDraw();dmDraw();dvPlanDraw();dvEditDraw();
 sm=l=>l.reduce((s,d)=>s+dvF(d),0),sr=sm(rc),sp=sm(pg),at=l=>l.filter(d=>d.prazo&&dvDias(d.prazo)<0).length,ar=at(rc),ap=at(pg),
 ph=dvL().filter(d=>dvF(d)<=0).sort((a,b)=>dvUlt(b)<dvUlt(a)?-1:dvUlt(b)>dvUlt(a)?1:0).slice(0,15),cd=(t,b)=>`<div class="card"><h2>${t}</h2>${b}</div>`;
 $('dvSum').innerHTML=cd('🤝 Dívidas',`<div class="grid"><div class="stat"><div class="k">DEVEM-ME</div><div class="v good">${money(sr)}</div></div><div class="stat"><div class="k">EU DEVO</div><div class="v bad">${money(sp)}</div></div></div>`
++(()=>{let cx=0,sk=0;try{cx=D.caixa.reduce((q,c)=>q+(c.tipo==='entrada'?c.valor:-c.valor),0);sk=D.prods.reduce((q,p)=>q+Math.max(0,p.stock||0)*custo(p),0)}catch(e){}const re=cx+sk+sr-sp;return `<div class="stat" style="margin-top:10px"><div class="k">SITUAÇÃO REAL (estimativa)</div><div class="v ${re>=0?'good':'bad'}">${money(re)}</div><small style="display:block;margin-top:4px">Caixa ${money(cx)} + stock ao custo ${money(sk)} + devem-me ${money(sr)} − eu devo ${money(sp)}. O stock só vira dinheiro quando vender.</small></div>`})()
 +(ar||ap?`<p class="bad" style="margin:10px 0 0;font-size:.88rem;font-weight:bold">⚠️ ${ar?ar+' cliente(s) com pagamento atrasado. ':''}${ap?ap+' dívida(s) minha(s) em atraso.':''}</p>`:''));
 $('dvBox').innerHTML=cd('📤 Eu devo',dvPast('👥 Quem eu devo ('+pg.length+')',money(sp),dvRows(pg,false))+dvPagas('pagar'))+cd('📥 Devem-me',dvPast('👥 Quem me deve ('+rc.length+')',money(sr),dvRows(rc,true))+dvPagas('receber'))
 +(dvL().length?'<button onclick="printDiv()">📄 Guardar dívidas em PDF</button>':'')}
@@ -2314,7 +2324,7 @@ save();$('rsV').value='';R();toast((sg>0?'Guardado na reserva':'Retirado da rese
 const apL=()=>{if(!Array.isArray(D.apagados))D.apagados=[];return D.apagados};
 function apLog(o){const l=apL();l.unshift(Object.assign({id:uid(),qd:td(),qh:hh()},o));if(l.length>100)l.length=100}
 function apIns(c){if(c.ref&&D.caixa.some(x=>x.ref===c.ref&&x.tipo===c.tipo&&x.forma===c.forma&&Math.abs(x.valor-c.valor)<.005))return;let i=D.caixa.length;const k=(c.data||'')+(c.hora||'');while(i>0&&((D.caixa[i-1].data||'')+(D.caixa[i-1].hora||''))>k)i--;D.caixa.splice(i,0,c)}
-async function apRest(id){const l=apL(),i=l.findIndex(x=>x.id===id);if(i<0)return;const a=l[i];
+async function apRest(id){const l=apL(),i=l.findIndex(x=>x.id===id);if(i<0)return;const a=l[i];{const ad=a.t==='caixa'?[a.mov]:a.t==='troca'?(a.movs||[]):(Array.isArray(a.cx)?a.cx:[]);if(ad.length&&cxBloq(()=>false,ad,'restaurar isto'))return}
 if(a.t==='caixa'){if(D.caixa.some(c=>c.id===a.mov.id)){l.splice(i,1);save();return R()}
 if(!(await confirmar('Restaurar "'+a.mov.desc+'" ('+(a.mov.tipo==='entrada'?'+':'−')+money(a.mov.valor)+')?\nO saldo da caixa '+(a.mov.tipo==='entrada'?'sobe ':'desce ')+money(a.mov.valor)+'.',{ok:'Restaurar'})))return;
 apIns(a.mov)}
@@ -2478,7 +2488,7 @@ const a=rinIn();n.forEach(i=>{if(!a.some(y=>y.id===i.id))a.push(i)});rinPut(a);R
 function rinSeen(ids){D.rotIn=(D.rotIn||[]).concat(ids.filter(i=>(D.rotIn||[]).indexOf(i)<0));rinPut(rinIn().filter(i=>D.rotIn.indexOf(i.id)<0))}
 var RINT={n:0,until:0};
 async function rinOk0(){if(LOCKED)return;const w=Math.ceil((RINT.until-Date.now())/1000);if(w>0)return alert('Aguarde '+w+' s para tentar de novo.');const sel0=RINL.filter((i,k)=>{const e=$('ri'+k);return e&&e.checked&&!e.disabled});if(!sel0.length)return alert('Nenhum valor marcado.');const cod=String(($('rinC')||{}).value||'').trim();if(!cod)return alert('Escreva o código de confirmação que a Bejoma Pessoal mostrou ao enviar.');const sel=[],mau=[];for(const i of sel0)((await aprHash(cod,'tr'+i.lote))===i.h?sel:mau).push(i);if(!sel.length){RINT.n++;if(RINT.n>=3){RINT.n=0;RINT.until=Date.now()+30000;return alert('Código errado 3 vezes. Aguarde 30 s.')}return alert('Código errado. Veja o código na Bejoma Pessoal e tente de novo.')}RINT.n=0;
-if(typeof cxSaldo==='function'){for(const f of ['din','mcx']){const q=sel.filter(i=>i.tipo==='retirada'&&i.forma===f).reduce((a,i)=>a+i.valor,0);if(q>0&&q>cxSaldo(f)+0.005&&!(await confirmar('Em '+fpN(f)+' a Caixa só tem '+money(cxSaldo(f))+' e vai sair '+money(q)+'.\n\nImportar mesmo assim?',{ok:'Importar mesmo assim'})))return}}
+if(typeof cxSaldo==='function'){for(const f of ['din','mcx']){const q=sel.filter(i=>i.tipo==='retirada'&&i.forma===f).reduce((a,i)=>a+i.valor,0);if(q>0&&q>cxSaldo(f)+0.005){alert('🚫 Não dá para importar: em '+fpN(f)+' a Caixa só tem '+money(cxSaldo(f))+' e iam sair '+money(q)+'.\n\nRegiste primeiro o dinheiro em falta (ex.: Investimento) ou importe só o que couber.');return}}}
 {const ja=[];for(let k=sel.length-1;k>=0;k--)if(rinJa(sel[k].id))ja.push(sel.splice(k,1)[0]);if(ja.length){rinSeen(ja.map(i=>i.id));save();if(!sel.length){R();return alert('Estes valores já estavam registados na Caixa. Não foram registados outra vez.')}}}
 let ne=0,nr=0;sel.forEach(i=>{if(i.tipo==='retirada'){nr+=i.valor;D.caixa.push({id:uid(),data:i.data,hora:hh(),tipo:'saida',desc:i.desc||'Retirada',valor:i.valor,cat:'Retirada',forma:i.forma,rin:i.id})}else{ne+=i.valor;D.caixa.push({id:uid(),data:i.data,hora:hh(),tipo:'entrada',desc:'Dinheiro da Bejoma Pessoal'+(i.desc?' · '+i.desc:''),valor:i.valor,forma:i.forma,rin:i.id})}});
 rinSeen(sel.map(i=>i.id));save();R();tfOk({ic:'💰',tit:(ne&&!nr)?'Dinheiro recebido':'Transferência registada',val:money(ne||nr),linhas:['Código certo. Registado na Caixa: '+sel.length+' movimento(s).'].concat(nr&&ne?['Retiradas (saíram): '+money(nr),'Entradas: '+money(ne)]:nr?['Retirada (saiu da Caixa).']:['Entrada na Caixa.']).concat(mau.length?[mau.length+' ficaram por importar (código diferente).']:[])})}
@@ -2533,7 +2543,7 @@ function PG(){const b=$('pgBox'),t=$('pgTop'),u=$('pgUrl');if(u)u.value=location
 if(b)b.innerHTML=LOCKED?'':(L.length?L.map(p=>`<div class="item"><div style="flex:1"><b>${esc(p.desc||'Pedido da Bejoma Pessoal')}</b><small>${p.data} · ${fpI(p.forma)} ${fpN(p.forma)} · a Caixa tem ${money(cxSaldo(p.forma))}</small></div><div style="text-align:right"><b>${money(p.valor)}</b><br><button onclick="pgAprovar('${p.id}')">Aprovar</button><button class="sec" onclick="pgRecusar('${p.id}')">Recusar</button></div></div>`).join(''):'<div class="empty">Sem pedidos por aprovar.</div>')+(A.length?'<small class="empty">Aprovados (códigos)</small>'+A.map(p=>`<div class="item"><div style="flex:1"><b>✅ ${money(p.valor)}</b><small>${p.data} · código <b>${esc(p.code)}</b></small></div>${p.volta?`<button class="sec" onclick="pgVoltar('${p.id}')">Abrir Bejoma Pessoal</button>`:''}</div>`).join(''):'');
 if(t)t.innerHTML=L.length?`<div class="card" style="border:2px solid var(--accent)"><b>🔔 ${L.length} pedido(s) de dinheiro da Bejoma Pessoal</b><p class="empty" style="margin:4px 0 8px">${money(L.reduce((q,p)=>q+p.valor,0))} para aprovar.</p><button onclick="goTab('caixa')">Ver na Caixa</button></div>`:''}
 async function pgAprovar(id){if(LOCKED)return;const p=(D.pedP||[]).find(x=>x.id===id&&x.estado==='pendente');if(!p)return;const sd=cxSaldo(p.forma);
-if(p.valor>sd+0.005){if(!(await confirmar('A Caixa só tem '+money(sd)+' em '+fpN(p.forma)+' e o pedido é de '+money(p.valor)+'.\n\nAprovar mesmo assim?',{ok:'Aprovar mesmo assim'})))return}
+if(p.valor>sd+0.005){alert('🚫 Não dá para aprovar: em '+fpN(p.forma)+' a Caixa só tem '+money(sd)+' e o pedido é de '+money(p.valor)+'.');return}
 else if(!(await confirmar('Aprovar a retirada de '+money(p.valor)+' ('+fpN(p.forma)+') para a Bejoma Pessoal?\n\nA Caixa desce '+money(p.valor)+'.',{ok:'Aprovar'})))return;
 let c;try{c=1000+(crypto.getRandomValues(new Uint32Array(1))[0]%9000)}catch(e){c=1000+Math.floor(Math.random()*9000)}const code=String(c),h=await aprHash(code,'ap'+p.id);
 D.caixa.push({id:uid(),data:td(),hora:hh(),tipo:'saida',desc:'Retirada · pedido da Bejoma Pessoal'+(p.desc?' · '+p.desc:''),valor:p.valor,cat:'Retirada',forma:p.forma,rin:'pd'+p.id});p.estado='aprovado';p.code=code;p.h=h;save();R();
@@ -2544,7 +2554,7 @@ async function pgCopiar(){const u=location.href.split('#')[0];try{navigator.clip
 window.addEventListener('hashchange',()=>{HASHIN()});
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){const tinha=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(tinha&&!window.__swRec){window.__swRec=1;try{const d=document.createElement('div');d.id='bejNova';d.setAttribute('role','status');d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:100001;background:#2d6a4f;color:#fff;border-radius:14px;padding:12px 14px;font:600 15px/1.35 sans-serif;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35)';d.appendChild(document.createTextNode('🔄 Há uma versão nova da app. '));const b=document.createElement('button');b.type='button';b.textContent='Atualizar';b.style.cssText='margin-left:6px;padding:6px 12px;border:0;border-radius:8px;font-weight:700;width:auto;margin-top:0';b.onclick=()=>location.reload();d.appendChild(b);document.body.appendChild(d)}catch(e){}}});navigator.serviceWorker.register("sw.js",{updateViaCache:'none'}).then(r=>{window.__swReg=r}).catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&window.__swReg&&Date.now()-(window.__swUp||0)>3600000){window.__swUp=Date.now();window.__swReg.update().catch(()=>{})}})}
 /* ===== Melhorias v2 (backup, capital parado, avisos, margens, relatório mensal) ===== */
-const XBUILD='2026-11-25';
+const XBUILD='2026-11-28';
 const xDD=(a,c)=>Math.round((new Date(c+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
 const xQuando=d=>d===null?'nunca':d<=0?'hoje':d===1?'ontem':'há '+d+' dias';
 const xPid=c=>c.pid||((D.prods.find(p=>p.nome===c.nome)||{}).id);
