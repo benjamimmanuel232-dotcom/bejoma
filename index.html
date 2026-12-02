@@ -1370,7 +1370,51 @@ c6=`<div class="card"><h2>📈 Margem bruta por semana</h2><div class="leg"><spa
 +itg(folga>=0?'Folga':'Falta',folga>=0?'Sobra depois de pagar despesas e perdas.':'A margem não cobre as despesas.',Math.abs(folga)+' pontos',folga>=0?'good':'bad')
 +`</div>`}
 
-$('gBox').innerHTML=sel+kpis+cd('Receita e lucro por dia',c1)+cd('Evolução do saldo da caixa',c2)+c5+c6+cd('Produtos mais lucrativos',c3)+cd('Receita por produto',c4)}
+/* ===== Evolução mensal (últimos 6 meses com vendas) ===== */
+const NMES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const MS=[];{const hj=td(),cur=hj.slice(0,7);let first=hj;D.vendas.forEach(v=>{if(v.data<first)first=v.data});let ym=first.slice(0,7);const all=[];
+while(ym<=cur){all.push(ym);const y=+ym.slice(0,4),mo=+ym.slice(5,7);ym=mo===12?(y+1)+'-01':y+'-'+String(mo+1).padStart(2,'0')}
+all.slice(-6).forEach(ym=>{let r=0,rc=0,l=0;D.vendas.forEach(v=>{if(v.data.slice(0,7)!==ym)return;const t=v.qtd*v.preco;r+=t;if(v.custo>0){rc+=t;l+=v.qtd*(v.preco-v.custo)}});
+let dx=0;for(let ds=ym+'-01';ds.slice(0,7)===ym&&ds<=hj;ds=adD(ds,1)){const f=fechoData(ds);dx+=f.desp+f.perd}
+const parcial=ym===first.slice(0,7)&&first.slice(8)!=='01';
+MS.push({ym,r,rc,l,dx,q:l-dx,mg:rc>0?Math.round(l/rc*100):null,dec:ym===cur,parc:parcial,rotulo:NMES[+ym.slice(5,7)-1]+' '+ym.slice(0,4),de:first.slice(8)+'/'+first.slice(5,7)})});}
+let c7;
+if(!MS.length||!MS.some(m=>m.r>0))c7=cd('📆 Evolução mensal',empty('Sem vendas registadas.'));
+else{const mxm=Math.max(1,...MS.map(m=>m.r)),cp=MS.filter(m=>!m.dec&&!m.parc),ua=cp[cp.length-1],pa=cp[cp.length-2];
+c7=`<div class="card"><h2>📆 Evolução mensal</h2><p class="empty" style="margin:-6px 0 8px">Receita por mês, com lucro bruto e líquido. Lucro líquido = lucro bruto menos despesas e perdas.</p>`
++MS.map(m=>`<div class="hb"><div class="hbt"><span>${m.rotulo}${m.dec?' (a decorrer)':''}${m.parc?' (desde '+m.de+')':''}</span><b>${money(m.r)}</b></div><div class="hbr"><div class="hbf" style="width:${Math.max(m.r/mxm*100,2)}%;background:#d97800"></div></div><small style="display:block;color:var(--sub);margin-top:3px">Lucro bruto ${money(m.l)}${m.mg!==null?' ('+m.mg+'%)':''} · líquido <span class="${m.q<0?'bad':'good'}">${money(m.q)}</span></small></div>`).join('')
++(ua&&pa?`<p class="empty" style="margin:8px 0 0">${ua.rotulo} face a ${pa.rotulo}: receita ${dlD(ua.r,pa.r)} · lucro bruto ${dlD(ua.l,pa.l)}.</p>`:`<p class="empty" style="margin:8px 0 0">A comparação entre meses aparece quando houver dois meses completos. O mês a decorrer e um mês começado a meio não entram nela.</p>`)+`</div>`}
+/* ===== Concentração do lucro por produto (segue o período escolhido) ===== */
+const AG2={};vp.forEach(v=>{if(!(v.custo>0))return;const a=AG2[v.nome]||(AG2[v.nome]={l:0});a.l+=v.qtd*(v.preco-v.custo)});
+const L2=Object.entries(AG2).sort((a,b)=>b[1].l-a[1].l),POS=L2.filter(e=>e[1].l>0),PT=POS.reduce((s,e)=>s+e[1].l,0),NEG=L2.filter(e=>e[1].l<0);
+let c8;
+if(!(PT>0))c8=cd('🎯 Concentração do lucro',empty('Sem lucro com custo registado neste período.'));
+else{let ac=0,n80=0;for(const e of POS){ac+=e[1].l;n80++;if(ac>=PT*0.8)break}
+const sh=k=>Math.round(POS.slice(0,k).reduce((s,e)=>s+e[1].l,0)/PT*100),t1=sh(1);
+c8=`<div class="card"><h2>🎯 Concentração do lucro</h2><p class="empty" style="margin:-6px 0 8px">Últimos ${N} dias, só vendas com custo registado. Percentagem do lucro bruto dos produtos que deram lucro.</p>`
++POS.slice(0,5).map((e,i)=>`<div class="hb"><div class="hbt"><span>${esc(e[0])}</span><b>${Math.round(e[1].l/PT*100)}%</b></div><div class="hbr"><div class="hbf" style="width:${Math.max(e[1].l/PT*100,2)}%;background:linear-gradient(90deg,#16834a,#16834abb)"></div></div></div>`).join('')
++itg('Os 3 primeiros produtos','Parte do lucro que vem deles.',sh(3)+'%')
++itg('Produtos para 80% do lucro','De '+POS.length+' que deram lucro.',String(n80))
++(NEG.length?itg('Produtos com prejuízo','Venderam abaixo do custo no período.',String(NEG.length),'bad'):'')
++(t1>=50&&POS.length>1?`<small style="display:block;color:var(--sub);margin-top:6px">⚠️ ${esc(POS[0][0])} traz mais de metade do lucro. Se faltar stock dele, o lucro cai muito.</small>`:'')+`</div>`}
+/* ===== Património ao longo do tempo (lê a fotografia diária da Saúde, D.shH; não grava nada) ===== */
+let c10;
+{const cx=D.caixa.reduce((a,c)=>a+(c.tipo==='entrada'?c.valor:-c.valor),0),st=D.prods.reduce((a,p)=>a+Math.max(0,p.stock)*custo(p),0);let rec=0,dev=0;dvL().forEach(d=>{const f=dvF(d);if(d.tipo==='receber')rec+=f;else if(d.tipo==='pagar')dev+=f});
+const tot=cx+st+rec-dev,SH=D.shH&&typeof D.shH==='object'?D.shH:{},hj=td(),FT=Object.keys(SH).sort().filter(k=>k<hj&&SH[k]&&typeof SH[k].t==='number'&&typeof SH[k].p==='number').map(k=>({d:k,tot:SH[k].t-SH[k].p}));FT.push({d:hj,tot:Math.round(tot)});FT.splice(0,Math.max(0,FT.length-60));
+const rows=itg('Dinheiro na caixa','Dinheiro e Multicaixa.',money(cx))
++itg('Stock ao custo','O que está no armazém, pelo preço que pagou.',money(st))
++itg('Clientes devem-me','Dívidas por receber.',money(rec))
++itg('Eu devo','Fornecedores e empréstimos por devolver.',money(dev),dev>0?'bad':'')
++itg('Património','Caixa + stock + o que me devem − o que devo.',money(tot),tot<0?'bad':'good');
+let gr='';
+if(FT.length>=2){const W=360,H=190,m={l:40,r:14,t:16,b:26},n=FT.length,sx=(W-m.l-m.r)/(n-1),mx=Math.max(...FT.map(x=>x.tot),1),mi=Math.min(0,...FT.map(x=>x.tot)),hi=nice(mx),lo=mi<0?-nice(-mi):0,f=frame(lo,hi,W,H,m),P_=FT.map((x,i)=>[m.l+sx*i,f.y(x.tot)]),ln=P_.map((q,i)=>(i?'L':'M')+q[0]+','+q[1]).join(''),a=FT[0],u=FT[n-1],df=Math.round(u.tot-a.tot);
+gr=`<div class="chart"><svg viewBox="0 0 ${W} ${H}">${f.g}<path d="${ln}" fill="none" stroke="#3b6fb6" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>${P_.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="3" fill="#fff" stroke="#3b6fb6" stroke-width="2"/>`).join('')}<text x="${P_[0][0]}" y="${H-8}" text-anchor="middle" font-size="9.5" fill="#826f58">${dm(a.d)}</text><text x="${P_[n-1][0]}" y="${H-8}" text-anchor="middle" font-size="9.5" fill="#826f58">${dm(u.d)}</text></svg></div><p class="empty" style="margin:6px 0 8px">Desde ${dm(a.d)}: ${df===0?'sem alteração':df>0?'subiu <b class="good">'+money(df)+'</b>':'desceu <b class="bad">'+money(-df)+'</b>'}. Um ponto por dia com fotografia da Saúde (a app tira uma ao abrir o dia e ao fechar o dia). O último ponto é o valor de agora.</p>`}
+else gr=`<p class="empty" style="margin:-6px 0 8px">Ainda só há o valor de hoje. O gráfico aparece quando houver fotografias de dois dias.</p>`;
+let lst='';
+if(FT.length>=2){const df=(a,b)=>{const d=Math.round(a-b);return d===0?'igual ao dia anterior':d>0?'<b class="good">▲ '+money(d)+'</b> face ao dia anterior':'<b class="bad">▼ '+money(-d)+'</b> face ao dia anterior'};
+lst='<b style="display:block;margin:10px 0 2px">Dia a dia (últimos 14)</b>'+FT.map((x,i)=>({x,i})).slice(-14).reverse().map(({x,i})=>itg(dm(x.d)+(x.d===hj?' · agora':''),i?df(x.tot,FT[i-1].tot):'primeira fotografia',money(x.tot),x.tot<0?'bad':'')).join('')+'<div style="height:6px"></div>'}
+c10=`<div class="card"><h2>🏦 Património</h2>${gr}${lst}${rows}<small style="display:block;color:var(--sub);margin-top:6px">Mesma conta do separador Saúde. O stock conta só produtos com stock acima de zero; dívidas com prazo longo também entram.</small></div>`}
+$('gBox').innerHTML=sel+kpis+c5+c10+cd('Receita e lucro por dia',c1)+c6+cd('Evolução do saldo da caixa',c2)+c8+cd('Produtos mais lucrativos',c3)+c7+cd('Receita por produto',c4)}
 const empty=t=>`<div class="empty">${t}</div>`;
 function R(){D.prods.sort((a,b)=>a.nome.localeCompare(b.nome,'pt',{sensitivity:'base'}));fpDraw();G();RL();F();I();DV();capShow();LC();AP();FN();PR();ORD();RSV();PL();TCL();VH();QV();ANP();DSEM();SAIR();CQ();CESTO();CARA();TIRAR();TRB();AH();BV();CTG();MT();MD();RP();CNR();ROT();RIN();PED();HASHIN();PG();UP();stUso();storUpd();
 opts('vProd');opts('aProd');opts('pProd');opts('tDe');opts('tPara');opts('sProd');if(!$('sData').value)$('sData').value=td();$('sData').max=td();$('vData').max=td();vDataSet();showImg();if(!$('aData').value)$('aData').value=td();$('aData').max=td();lotesDraw();E();if(!$('vPreco').value)fillPreco();if(!$('aPreco').value)fillEmb();
