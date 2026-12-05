@@ -659,7 +659,7 @@ const CAT=[['Bolacha Sandwiche',48,2300,1,100],['Chocolate Grande',3,1800,1,1000
 const K='bejoma_v3';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const lcV=v=>v.custo>0?lcV(v):0;
+const lcV=v=>v.custo>0?v.qtd*(v.preco-v.custo):0;
 const n=v=>{const x=parseFloat(String(v).replace(',','.'));return isNaN(x)?0:x};
 const money=v=>{const x=Math.round((+v||0)*100)/100,p=Math.abs(x).toFixed(2).split('.'),d=p[1]==='00'?'':p[1].replace(/0$/,'');return(x<0?'-':'')+p[0].replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0')+(d?','+d:'')+'\u00a0Kz'};
 const td=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -1688,7 +1688,7 @@ if(ENC&&!LOCKED){LOCKED=true;DEK=null;D=inicial();norm();fixL();R();$('printShee
 $('lkImg').src=document.querySelector('.hero img').src;$('lock').style.display='flex';document.body.classList.add('locked');$('lkPin').value='';$('lkRec').style.display='none';$('lkNew').style.display='none';lkMsg('');lkTick()}
 async function openData(dek){let raw=kvGet(K2),x=null;
 if(raw){try{x=JSON.parse(await decBlob(raw,dek))}catch(e){try{localStorage.setItem('bejoma_enc_copia',raw)}catch(_){}if(!(await confirmar('Os dados cifrados estão danificados e não foi possível abri-los. Começar com dados vazios? (Depois pode importar um backup.)',{ok:'Começar vazio',perigo:1})))return false}}
-D=x||inicial();norm();fixL();DEK=dek;ENC=true;LOCKED=false;try{R()}catch(e){console.error(e);try{toast('Erro ao mostrar um ecrã: '+e.message)}catch(_){}}try{check()}catch(e){}return true}
+D=x||inicial();norm();fixL();DEK=dek;ENC=true;LOCKED=false;try{R()}catch(e){console.error(e);try{toast('Erro ao mostrar um ecrã [v05-12-b]: '+e.message)}catch(_){}}try{check()}catch(e){}return true}
 async function lkTry(){if(busy)return;if(wait()>0)return lkTick();const d=pinData(),p=$('lkPin').value;if(!d)return unlock();if(!p)return;
 if(d.v===3&&!HASSUB){lkMsg('Este navegador não consegue abrir dados cifrados (precisa de ligação segura HTTPS).',1);return}
 busy=1;lkMsg('A verificar…');$('lkBtn').disabled=true;

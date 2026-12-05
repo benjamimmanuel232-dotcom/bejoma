@@ -2,7 +2,7 @@
    Sempre que publicar uma versão nova do index.html, mude o número em VERSAO.
    Usa o MESMO ficheiro nas duas apps: o nome da cache depende do endereço de cada app,
    por isso uma não apaga nem mistura a cache da outra. */
-const VERSAO = 'v2';
+const VERSAO = 'v3';
 const ESCOPO = new URL(self.registration.scope).pathname.replace(/[^\w]+/g, '-'); // ex.: -minha-rotina-
 const PREFIXO = 'bejoma' + ESCOPO;
 const CACHE = PREFIXO + VERSAO;
