@@ -1124,7 +1124,7 @@ return`<div class="card" style="border-color:#e4bd7d;background:var(--soft)"><h2
 function promoOk(id){const p=P(id);if(!p)return;const s=promoSug(p);if(!s)return;p.promoQ=s.q;p.promoP=s.tot;save();R();toast('Promoção: '+s.q+' por '+money(s.tot)+' em '+p.nome+'.')}
 function promoNo(id){if(!D.promoIgn)D.promoIgn={};D.promoIgn[id]=td().slice(0,7);save();R()}
 function focoData(){const d30=dAgo(29),d7=dAgo(6),m={};D.prods.forEach(p=>m[p.id]={p,q:0,l:0,r:0});
-D.vendas.filter(v=>v.data>=d30).forEach(v=>{const x=m[v.pid]||Object.values(m).find(o=>o.p.nome===v.nome);if(x){x.q+=v.qtd;x.l+=lcV(v);x.r+=v.qtd*v.preco;if(!x.d||v.data<x.d)x.d=v.data;if(v.data>=d7)x.q7=(x.q7||0)+v.qtd}});
+D.vendas.filter(v=>v.data>=d30).forEach(v=>{const x=m[v.pid]||Object.values(m).find(o=>o.p.nome===v.nome);if(x){x.q+=v.qtd;x.l+=lcV(v);x.r+=v.qtd*v.preco;if(v.custo>0)x.rc=(x.rc||0)+v.qtd*v.preco;if(!x.d||v.data<x.d)x.d=v.data;if(v.data>=d7)x.q7=(x.q7||0)+v.qtd}});
 const A=Object.values(m),nv=D.vendas.filter(v=>v.data>=d30).length;
 const top=A.filter(x=>x.q>0).sort((a,b)=>b.q-a.q||b.l-a.l).slice(0,5);
 const ids=top.map(x=>x.p.id);
@@ -1134,7 +1134,7 @@ function focoMsg(){const f=focoData(),rl=reporData().filter(x=>!(D.repFeito&&D.r
 function focoCard(){const f=focoData(),RT=rpDados().rates;
 if(!f.ok)return`<div class="card"><h2>Onde focar</h2>${empty('Registe pelo menos 5 vendas nos últimos 30 dias e a app diz-lhe em que produtos investir e quais merecem atenção.')}</div>`;
 const row=(x,t)=>{const p=x.p,dia=RT[x.p.id]||0,dd=dia>0?Math.floor(durDias(p.stock,dia)):null;return`<div class="item"><div class="pi">${av(p,40)}<div>${esc(p.nome)}<small>${t(x,dd)}</small></div></div><b>${c2(x.q)} un.</b></div>`};
-const inv=f.top.map(x=>row(x,(x,dd)=>'Lucro '+money(x.l)+' · margem '+Math.round(x.r>0?x.l/x.r*100:0)+'%'+(p_low(x,dd)?' · <span class="bad">stock dá para ~'+dd+(dd===1?' dia':' dias')+', reponha</span>':''))).join('');
+const inv=f.top.map(x=>row(x,(x,dd)=>'Lucro '+money(x.l)+' · margem '+Math.round(x.rc>0?x.l/x.rc*100:0)+'%'+(p_low(x,dd)?' · <span class="bad">stock dá para ~'+dd+(dd===1?' dia':' dias')+', reponha</span>':''))).join('');
 const at=f.baixo.map(x=>row(x,x2=>(x2.q===0?'Sem vendas em 30 dias':'Vende pouco')+' · parado: '+money(x2.p.stock*custo(x2.p))+' ('+x2.p.stock+' un.)')).join('');
 return`<div class="card" style="border-color:#e4bd7d;background:var(--soft)"><h2>Onde focar (últimos 30 dias)</h2><label style="margin-top:0">📈 Invista mais (os que mais vendem)</label>${inv||empty('Sem vendas.')}<label>👀 Preste mais atenção (os que menos vendem)</label>${at||empty('Nenhum produto parado. Bom sinal!')}<small style="display:block;color:var(--sub);margin-top:8px">Dica: reponha primeiro os mais vendidos. Nos parados, evite comprar mais e pense numa promoção.</small></div>`}
 const p_low=(x,dd)=>dd!==null&&(dd<=7||x.p.stock<=mn(x.p));
@@ -1427,6 +1427,16 @@ c8=`<div class="card"><h2>🎯 Lucro por produto</h2><p class="empty" style="mar
 +itg('Produtos que somam 80% do lucro','Entre os '+POS.length+' produtos que deram lucro.',String(n80))
 +(NEG.length?itg('Produtos com prejuízo','Venderam abaixo do custo no período.',String(NEG.length),'bad'):'')
 +(t1>=50&&POS.length>1?`<small style="display:block;color:var(--sub);margin-top:6px">⚠️ ${esc(POS[0][0])} traz mais de metade do lucro. Se ficar sem stock, o lucro cai muito.</small>`:'')+`</div>`}
+/* ===== Lucro por tipo de produto (agrupa pela 1.ª palavra do nome) ===== */
+const FAMn=n=>{const w=String(n).trim().split(/\s+/)[0]||String(n);return /ol$/i.test(w)?w.slice(0,-2)+'óis':(/s$/i.test(w)?w:w+'s')};
+const FAMo={};POS.forEach(e=>{const f=FAMn(e[0]);const a=FAMo[f]||(FAMo[f]={l:0,n:0});a.l+=e[1].l;a.n++});
+const FAMs=Object.entries(FAMo).sort((a,b)=>b[1].l-a[1].l),famSeg=FAMs.slice(0,6).map(e=>[e[0],e[1].l,e[1].n]);const famOt=FAMs.slice(6).reduce((s,e)=>s+e[1].l,0);if(famOt>0)famSeg.push(['Outros tipos',famOt,0]);
+const FPC=['#d97800','#9e2630','#16834a','#3b6fb6','#8e5bb5','#1a9fa8','#8a8f98'];
+let c11;
+if(!(PT>0))c11=cd('🍩 Lucro por tipo de produto',empty('Sem lucro com custo registado neste período.'));
+else{const C=2*Math.PI*44;let off=0;
+const arcs=famSeg.map((g,i)=>{const len=g[1]/PT*C,d=`<circle cx="60" cy="60" r="44" fill="none" stroke="${FPC[i]}" stroke-width="18" stroke-dasharray="${Math.max(len-(famSeg.length>1?1.5:0),0)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"/>`;off+=len;return d}).join('');
+c11=`<div class="card"><h2>🍩 Lucro por tipo de produto</h2><p class="empty" style="margin:-6px 0 8px">Lucro bruto dos últimos ${N} dias, somado por tipo (a primeira palavra do nome: Pastilha, Sambapito, Mentol…). Serve para ver em que tipo vale mais a pena gastar na próxima compra.</p><div class="donut chart"><svg viewBox="0 0 120 120">${arcs}<text x="60" y="58" text-anchor="middle" font-size="13" font-weight="bold" style="fill:var(--text)">${fk(PT)}</text><text x="60" y="71" text-anchor="middle" font-size="7.5" style="fill:var(--sub)">Kz lucro</text></svg><div class="lg">${famSeg.map((g,i)=>`<div><span style="display:flex;align-items:center;min-width:0"><i class="dot" style="background:${FPC[i]}"></i>${esc(g[0])}${g[2]>1?`<small style="color:var(--sub);margin-left:4px">${g[2]} produtos</small>`:''}</span><b>${Math.round(g[1]/PT*100)}% · ${money(g[1])}</b></div>`).join('')}</div></div></div>`}
 /* ===== Património ao longo do tempo (lê a fotografia diária da Saúde, D.shH; não grava nada) ===== */
 let c10;
 {const cx=D.caixa.reduce((a,c)=>a+(c.tipo==='entrada'?c.valor:-c.valor),0),st=D.prods.reduce((a,p)=>a+Math.max(0,p.stock)*custo(p),0);let rec=0,dev=0;dvL().forEach(d=>{const f=dvF(d);if(d.tipo==='receber')rec+=f;else if(d.tipo==='pagar')dev+=f});
@@ -1444,7 +1454,7 @@ let lst='';
 if(FT.length>=2){const df=(a,b)=>{const d=Math.round(a-b);return d===0?'igual ao dia anterior':d>0?'<b class="good">▲ '+money(d)+'</b> face ao dia anterior':'<b class="bad">▼ '+money(-d)+'</b> face ao dia anterior'};
 lst='<b style="display:block;margin:10px 0 2px">Dia a dia (últimos 14)</b>'+FT.map((x,i)=>({x,i})).slice(-14).reverse().map(({x,i})=>itg(dm(x.d)+(x.d===hj?' · agora':''),i?df(x.tot,FT[i-1].tot):'primeira fotografia',money(x.tot),x.tot<0?'bad':'')).join('')+'<div style="height:6px"></div>'}
 c10=`<div class="card"><h2>🏦 Património</h2><p class="empty" style="margin:-6px 0 8px">Quanto vale o negócio hoje: dinheiro na caixa + stock (ao preço de custo) + o que lhe devem − o que deve. Se o Património sobe de um dia para o outro, o negócio ficou mais rico; se desce, ficou mais pobre.</p>${gr}${lst}${rows}<small style="display:block;color:var(--sub);margin-top:6px">É a mesma conta do separador Saúde. O stock conta apenas produtos com stock acima de zero; as dívidas a longo prazo também entram.</small></div>`}
-const GP={c5:c5,c10:c10,c1:cd('Receita e lucro por dia',c1),c6:c6,c2:cd('Evolução do saldo da caixa',c2),c8:c8,c7:c7},GORD=['c1','c5','c6','c10','c8','c7','c2'],GFOLD=['c8','c7','c2'];gSecK=[];let gct=false;
+const GP={c5:c5,c10:c10,c1:cd('Receita e lucro por dia',c1),c6:c6,c2:cd('Evolução do saldo da caixa',c2),c8:c8,c11:c11,c7:c7},GORD=['c1','c5','c6','c10','c8','c11','c7','c2'],GFOLD=['c8','c11','c7','c2'];gSecK=[];let gct=false;
 $('gBox').innerHTML=sel+kpis+GORD.map(k=>{const c=GP[k]||'';if(!c||GFOLD.indexOf(k)<0)return c;const m=c.match(/^<div class="card"[^>]*>\s*<h2[^>]*>([\s\S]*?)<\/h2>([\s\S]*)<\/div>\s*$/);if(!m)return c;gSecK.push(k);let pre='';if(!gct){gct=true;pre='<div style="display:flex;gap:8px;align-items:center;margin:14px 2px 6px"><b style="flex:1">Mais detalhes</b><button class="sec" style="padding:6px 10px" onclick="gSecAll(true)">▾ Abrir todos</button><button class="sec" style="padding:6px 10px" onclick="gSecAll(false)">▸ Fechar todos</button></div>'}
 return pre+'<details class="pasta"'+(gSecO.has(k)?' open':'')+' ontoggle="gSecT(\''+k+'\',this.open)"><summary><span>'+m[1]+'</span></summary><div style="padding:6px 2px">'+m[2]+'</div></details>'}).join('')}
 const empty=t=>`<div class="empty">${t}</div>`;
@@ -1614,7 +1624,7 @@ let run=0;const cx=C.map(c=>{run+=c.tipo==='entrada'?c.valor:-c.valor;return`<tr
 const cp=K.map(c=>`<tr><td class="l">${fmtD(c.data)}${c.hora?' '+c.hora:''}</td><td class="l">${pFp(c.pid||c.nome)}${esc(c.nome)}</td><td>${c2(c.un)}</td><td>${money(c.total)}</td></tr>`).join('');
 const th=(a)=>'<thead><tr>'+a.map((x,i)=>{const l=i<1||x.charAt(0)==='~';return`<th${l?' class="l"':''}>${l&&i>0?x.slice(1):x}</th>`}).join('')+'</tr></thead>';
 $('printSheet').innerHTML=`<div class="ph"><img src="${document.querySelector('.hero img').src}"><div><h2>Bejoma Doces</h2><p>Relatório geral completo · gerado em ${agora()}</p></div></div>`
-+h3('Resumo geral')+`<table>${tr('Registos de venda',V.length)}${tr('Receita total',money(rec))}${dscSum(V)?tr('Descontos dados aos clientes',money(dscSum(V))):''}${tr('Custo dos produtos vendidos',money(cst))}${scT>0?tr('Vendas sem custo registado (fora do lucro)',money(scT)):''}${tr('Lucro bruto',money(rec-cst-scT),1)}${tr('Despesas',money(desp))}${trVt?tr('↳ Transporte de volta (já nas despesas)',money(trVt)):''}${capD?tr('Transporte de ida (sai do capital)',money(capD)):''}${perd?tr('Perdas e ofertas',money(perd)):''}${tr('Lucro líquido',money(rec-cst-desp-perd),1)}${comiT?tr('Comida e gastos pessoais (fora do lucro)',money(comiT)):''}${tr('Compras de mercadoria',money(sm(K,c=>c.total)))}${ret?tr('Retiradas pessoais',money(ret)):''}${extra?tr('Investimento (capital próprio)',money(extra)):''}${emprest?tr('Empréstimos recebidos (total)',money(emprest))+tr('↳ ainda por devolver',money(emprestF)):''}${tr('Saldo da caixa',money(saldo),1)}${tr('Valor do stock (ao custo)',money(vstock))}${tr('Produtos cadastrados',D.prods.length)}${tr('Produtos sem stock / com stock baixo',zero+' / '+baixo)}</table>`
++h3('Resumo geral')+`<table>${tr('Registos de venda',V.length)}${tr('Receita total',money(rec))}${dscSum(V)?tr('Descontos dados aos clientes',money(dscSum(V))):''}${tr('Custo dos produtos vendidos',money(cst))}${scT>0?tr('Vendas sem custo registado (fora do lucro)',money(scT)):''}${tr('Lucro bruto',money(rec-cst-scT),1)}${tr('Despesas',money(desp))}${trVt?tr('↳ Transporte de volta (já nas despesas)',money(trVt)):''}${capD?tr('Transporte de ida (sai do capital)',money(capD)):''}${perd?tr('Perdas e ofertas',money(perd)):''}${tr('Lucro líquido',money(rec-cst-scT-desp-perd),1)}${comiT?tr('Comida e gastos pessoais (fora do lucro)',money(comiT)):''}${tr('Compras de mercadoria',money(sm(K,c=>c.total)))}${ret?tr('Retiradas pessoais',money(ret)):''}${extra?tr('Investimento (capital próprio)',money(extra)):''}${emprest?tr('Empréstimos recebidos (total)',money(emprest))+tr('↳ ainda por devolver',money(emprestF)):''}${tr('Saldo da caixa',money(saldo),1)}${tr('Valor do stock (ao custo)',money(vstock))}${tr('Produtos cadastrados',D.prods.length)}${tr('Produtos sem stock / com stock baixo',zero+' / '+baixo)}</table>`
 +h3('Resumo por período')+`<table>${th(['Período','Registos','Receita','Lucro bruto','Despesas','Lucro líquido'])}<tbody>${per}</tbody></table>`
 +h3('Vendas e lucro por dia — últimos 30 dias')+`<div style="page-break-inside:avoid">${chartVendas()}<p style="font-size:11px;color:#555"><span style="color:#e98500">■</span> Receita &nbsp; <span style="color:#2e8b57">■</span> Lucro bruto</p></div>`
 +h3('Saldo da caixa — últimos 30 dias')+`<div style="page-break-inside:avoid">${chartCaixa()}</div>`
@@ -3032,10 +3042,10 @@ const pAtr=pg.filter(d=>d.prazo&&dvDias(d.prazo)<0).sort(dvCmp),p7=pg.filter(d=>
 const rAtr=rc.filter(d=>d.prazo&&dvDias(d.prazo)<0).sort((a,b)=>dvF(b)-dvF(a));
 let hi=h;[D.vendas,D.caixa].forEach(a=>a.forEach(x=>{if(x.data&&x.data<hi)hi=x.data}));
 const fim=(xFch(h)||!D.vendas.some(v=>v.data<h&&v.qtd>0))?h:adD(h,-1),i0=adD(fim,-13),ini=i0<hi?hi:i0;
-let rec=0,bruto=0,desp=0,perd=0,ret=0,liq=0,dias=0,span=0;
-for(let ds=ini;ds<=fim;ds=adD(ds,1)){span++;const f=fechoData(ds);if(f.n>0)dias++;rec+=f.rec;bruto+=f.bruto;desp+=f.desp;perd+=f.perd;ret+=f.ret;liq+=f.liq}
+let rec=0,scS=0,bruto=0,desp=0,perd=0,ret=0,liq=0,dias=0,span=0;
+for(let ds=ini;ds<=fim;ds=adD(ds,1)){span++;const f=fechoData(ds);if(f.n>0)dias++;rec+=f.rec;scS+=f.sc;bruto+=f.bruto;desp+=f.desp;perd+=f.perd;ret+=f.ret;liq+=f.liq}
 const ok=dias>=3,dpw=span>0&&dias>0?Math.max(1,Math.min(7,dias/span*7)):6,pd=ok?dias:1;
-const rpd=rec/pd,lpd=liq/pd,retpd=ret/pd,sobra=(liq-ret)/pd,marg=rec>0?bruto/rec:0,cdia=(desp+perd)/pd,be=marg>0?cdia/marg:0;
+const rpd=rec/pd,lpd=liq/pd,retpd=ret/pd,sobra=(liq-ret)/pd,marg=rec-scS>0?bruto/(rec-scS):0,cdia=(desp+perd)/pd,be=marg>0?cdia/marg:0;
 const dPagar=ok&&sobra>0&&pagar>0?pagar/sobra:null;
 let w1=null;try{const P_=dvPlan();w1=P_.R_[0]&&P_.R_[0].v>0?P_.R_[0]:null}catch(e){}
 let cp={L:[],tot:0};try{cp=xCapPar()}catch(e){}
