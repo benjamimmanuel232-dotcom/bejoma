@@ -2723,9 +2723,9 @@ const ps=D.prods.filter(p=>D.compras.some(c=>dePr(c,p))),v=sel.value;sel.innerHT
 const p=P(sel.value);if(!p){box.innerHTML=empty('Ainda sem compras com preço.');return}
 const cs=D.compras.filter(c=>dePr(c,p)).sort((a,b)=>((a.data||'')+(a.hora||''))<((b.data||'')+(b.hora||''))?-1:1),pu=c=>c.total/c.un,pe=c=>c.emb>0?c.total/c.emb:pu(c)*(p.unEmb||1);
 const by={};cs.forEach(c=>{const n=fnN(c.forn),k=n?fnK(n):'';by[k]={nome:n||'Sem fornecedor',pu:pu(c),pe:pe(c),data:c.data}});
-const ent=Object.values(by).sort((a,b)=>a.pu-b.pu),nom=ent.filter(x=>x.nome!=='Sem fornecedor'),min=nom.length>1?nom[0].pu:null;
+const ent=Object.values(by).sort((a,b)=>a.pu-b.pu),nom=ent.filter(x=>x.nome!=='Sem fornecedor'),dif=nom.length>1&&nom[nom.length-1].pu-nom[0].pu>0.005,min=dif?nom[0].pu:null;
 let h='<div class="item"><div>Custo médio atual<small>por unidade</small></div><b>'+money(custo(p))+'</b></div>';
-if(nom.length)h+='<div class="dia">Último preço de cada fornecedor</div>'+ent.map(x=>`<div class="item"><div>${x.nome!=='Sem fornecedor'?fnAv(fnK(x.nome),x.nome):''}${esc(x.nome)}${min!==null&&x.nome!=='Sem fornecedor'&&x.pu===min?' <span class="good">🏷️ mais barato</span>':''}<small>${money(x.pe)}/emb. · em ${fmtD(x.data)}</small></div><b>${money(x.pu)}/un.</b></div>`).join('');
+if(nom.length)h+='<div class="dia">Último preço de cada fornecedor</div>'+(nom.length>1&&!dif?'<small style="display:block;color:var(--sub);margin:0 0 4px">Mesmo preço em todos os fornecedores.</small>':'')+ent.map(x=>`<div class="item"><div>${x.nome!=='Sem fornecedor'?fnAv(fnK(x.nome),x.nome):''}${esc(x.nome)}${min!==null&&x.nome!=='Sem fornecedor'&&x.pu===min?' <span class="good">🏷️ mais barato</span>':''}<small>${money(x.pe)}/emb. · em ${fmtD(x.data)}</small></div><b>${money(x.pu)}/un.</b></div>`).join('');
 h+='<div class="dia">Histórico de preços (mais recente primeiro)</div>'+cs.map((c,i)=>{const pr=cs[i-1],d=pr?Math.round((pu(c)-pu(pr))/pu(pr)*100):null,dt=d===null?'':!d?' · igual ao anterior':` · <span class="${d>0?'bad':'good'}">${d>0?'▲':'▼'} ${Math.abs(d)}%</span> vs compra anterior`;
 return `<div class="item"><div>${fmtD(c.data)}${c.forn?' · 🏪 '+esc(fnN(c.forn)):''}<small>${money(pe(c))}/emb.${dt}</small></div><b>${money(pu(c))}/un.</b></div>`}).reverse().slice(0,12).join('');
 box.innerHTML=h}
