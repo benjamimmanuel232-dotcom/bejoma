@@ -717,6 +717,8 @@ D.prods.forEach(p=>{if(p.fornH){const n=vilaCanon(p.fornH);if(n!==p.fornH){p.for
 if(!D.vilaOntem){D.compras.forEach(c=>{if(c.sem||c.data!=='2026-12-05')return;const k=String(c.forn||'').trim().toLowerCase();if(!k.includes('kikolo')&&c.forn!==NV){c.forn=NV}});D.vilaOntem=1;m=1}
 if(m)save()}
 fixVila();
+try{localStorage.removeItem('bj_urlP');sessionStorage.removeItem('bj_ref')}catch(e){}
+try{const h0=location.hash||'';if(/^#(pedido|aprov|de)=/.test(h0)){const q=JSON.parse(decodeURIComponent(escape(atob(h0.slice(h0.indexOf('=')+1).replace(/-/g,'+').replace(/_/g,'/')))));const v=q&&(q.volta||q.pessoal);if(v&&/^https?:\/\//i.test(v))sessionStorage.setItem('bj_viaP',String(v).split('#')[0].slice(0,300))}}catch(e){}
 try{const a=document.getElementById('lkVoltaP');if(a&&bjPessoal())a.style.display='block'}catch(e){}
 (function(){try{if(ENC)return;const g=JSON.parse(localStorage.getItem('bejoma_vg')||'null');if(g&&typeof g.n==='number'&&g.n>D.vendas.length){(D.alertasV=D.alertasV||[]).unshift({tipo:'carga',data:td(),hora:hh(),de:g.n,para:D.vendas.length,vis:0})}}catch(e){}setTimeout(vgBan,700)})();
 if(!ENC&&!kvGet(K))save();
@@ -1869,9 +1871,8 @@ function vfDv(d,x,nm){const rec=d.tipo==='receber',sd=dvF(d)<0.005;vFesta(x,[nm|
 /* ===== Sair da app (pede licença + espera 2 s) ===== */
 let exI=0,exT=0,exDone=false;
 /* ===== Voltar à Bejoma Pessoal (sem precisar do PIN) ===== */
-function bjPessoal(){let u='';try{u=localStorage.getItem('bj_urlP')||''}catch(e){}if(!u&&!LOCKED&&D.urlP)u=D.urlP;if(!u){try{u=sessionStorage.getItem('bj_ref')||''}catch(e){}}return /^https?:\/\//i.test(u)?u.split('#')[0]:''}
-function bjVoltarP(){const u=bjPessoal();if(!u)return;try{if(pinData())lockNow()}catch(e){}exDone=true;location.href=u}
-try{const r=document.referrer||'';if(/^https?:\/\//i.test(r)&&r.split('#')[0]!==location.href.split('#')[0])sessionStorage.setItem('bj_ref',r)}catch(e){}
+function bjPessoal(){let u='';try{u=sessionStorage.getItem('bj_viaP')||''}catch(e){}return /^https?:\/\//i.test(u)?u.split('#')[0]:''}
+function bjVoltarP(){const u=bjPessoal();if(!u)return;try{if(pinData())lockNow()}catch(e){}try{sessionStorage.removeItem('bj_viaP')}catch(e){}exDone=true;location.href=u}
 function exShow(w){['exAsk','exCnt','exBye'].forEach(i=>$(i).style.display=i===w?'block':'none');$('ex').style.display='flex'}
 function sairAsk(){if($('splash')||$('sv')||$('fe')||$('vf')||$('tfOk')||$('ex').style.display==='flex'||(window.dlgAberto&&dlgAberto()))return;{const b=$('exPessoal');if(b)b.style.display=bjPessoal()?'block':'none'}exShow('exAsk')}
 function exNo(){clearInterval(exI);clearTimeout(exT);$('exRingBox').classList.remove('run');$('ex').style.display='none'}
@@ -2846,8 +2847,8 @@ const ap=L.filter(aprOf);if(t)t.innerHTML=ap.length?`<div class="card" style="bo
 /* ===== Pedidos vindos da Bejoma Pessoal (aprovar aqui) ===== */
 const b64e=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64d=t=>JSON.parse(decodeURIComponent(escape(atob(String(t).replace(/-/g,'+').replace(/_/g,'/')))));
-async function HASHIN(){try{const h0=location.hash||'';const q=h0.indexOf('#pedido=')===0||h0.indexOf('#aprov=')===0||h0.indexOf('#de=')===0?b64d(h0.slice(h0.indexOf('=')+1)):null;const v=q&&(q.volta||q.pessoal);if(v&&/^https?:\/\//i.test(v))localStorage.setItem('bj_urlP',String(v).split('#')[0].slice(0,300))}catch(e){}try{const h=location.hash||'';if(h.indexOf('#pedido=')===0){sessionStorage.setItem('bej_ped_hash',h.slice(8));history.replaceState(null,'',location.pathname+location.search)}else if(h.indexOf('#aprov=')===0){sessionStorage.setItem('bej_apr_hash',h.slice(7));history.replaceState(null,'',location.pathname+location.search)}else if(h.indexOf('#de=')===0){history.replaceState(null,'',location.pathname+location.search)}}catch(e){}
-if(LOCKED)return;try{if(D.urlP)localStorage.setItem('bj_urlP',String(D.urlP).split('#')[0])}catch(e){}{let ta=null;try{ta=sessionStorage.getItem('bej_apr_hash')}catch(e){}if(ta){try{sessionStorage.removeItem('bej_apr_hash')}catch(e){}(await aprVoltou(ta))}}
+async function HASHIN(){try{const h=location.hash||'';if(h.indexOf('#pedido=')===0){sessionStorage.setItem('bej_ped_hash',h.slice(8));history.replaceState(null,'',location.pathname+location.search)}else if(h.indexOf('#aprov=')===0){sessionStorage.setItem('bej_apr_hash',h.slice(7));history.replaceState(null,'',location.pathname+location.search)}else if(h.indexOf('#de=')===0){history.replaceState(null,'',location.pathname+location.search)}}catch(e){}
+if(LOCKED)return;{let ta=null;try{ta=sessionStorage.getItem('bej_apr_hash')}catch(e){}if(ta){try{sessionStorage.removeItem('bej_apr_hash')}catch(e){}(await aprVoltou(ta))}}
 let t=null;try{t=sessionStorage.getItem('bej_ped_hash')}catch(e){}if(!t)return;try{sessionStorage.removeItem('bej_ped_hash')}catch(e){}
 let p;try{p=b64d(t)}catch(e){p=null}if(!p||typeof p.id!=='string'||!p.id||p.id.length>40||!(+p.valor>0))return alert('O pedido recebido não é válido.');
 D.pedP=D.pedP||[];if(!D.pedP.some(x=>x.id===p.id)){D.pedP.push({id:p.id,data:/^\d{4}-\d\d-\d\d$/.test(p.data||'')?p.data:td(),desc:String(p.desc||'').slice(0,60),valor:+p.valor,forma:p.forma==='mcx'?'mcx':'din',volta:/^https?:\/\//i.test(p.volta||'')?String(p.volta):'',estado:'pendente'});if(!D.urlP&&/^https?:\/\//i.test(p.volta||''))D.urlP=String(p.volta).slice(0,300);save()}
