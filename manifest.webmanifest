@@ -1,6 +1,6 @@
 {
   "name": "Bejoma Gestão",
-  "short_name": "Bejoma",
+  "short_name": "Bejoma Gestão",
   "description": "Gestão de vendas, stock e caixa da Bejoma Doces",
   "start_url": "./index.html",
   "scope": "./",
